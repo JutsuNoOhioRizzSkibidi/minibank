@@ -10,13 +10,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.CompletableFuture;
 
 public class TransferDispatcher {
     private final ExecutorService executor;
     private final TransferApplicationService transferService;
+    private final int delay;
     private final AtomicInteger received = new AtomicInteger();
     private final AtomicInteger submitted = new AtomicInteger();
     private final AtomicInteger completed = new AtomicInteger();
+    private final AtomicInteger overloaded = new AtomicInteger();
     private final Set<String> workerThreads = ConcurrentHashMap.newKeySet();
     private final AtomicInteger waiting = new AtomicInteger();
     private final AtomicInteger maxWaiting = new AtomicInteger();
@@ -24,8 +27,15 @@ public class TransferDispatcher {
     public TransferDispatcher(
             ExecutorService executor,
             TransferApplicationService transferService){
+        this(executor, transferService, 2);
+    }
+    public TransferDispatcher(
+            ExecutorService executor,
+            TransferApplicationService transferService,
+            int delay){
         this.executor = executor;
         this.transferService = transferService;
+        this.delay = delay;
     }
     public Future<TransferResult> submit(TransferRequest request){
         int number = received.incrementAndGet();
@@ -38,7 +48,7 @@ public class TransferDispatcher {
                     System.out.println("заявка " + request.id() + ", поток: " + threadName);
                 }
                 try{
-                    Thread.sleep(2);
+                    Thread.sleep(delay);
                     transferService.transfer(
                             request.from(),
                             request.to(),
@@ -76,7 +86,18 @@ public class TransferDispatcher {
         }
         catch (RejectedExecutionException e){
             waiting.decrementAndGet();
-            throw e;
+            if (executor.isShutdown()){
+                throw e;
+            }
+            overloaded.incrementAndGet();
+            return CompletableFuture.completedFuture(
+                    new TransferResult(
+                            request.id(),
+                            TransferStatus.REJECTED,
+                            "исполнитель перегружен",
+                            true
+                    )
+            );
         }
     }
     public int getReceived(){
@@ -97,4 +118,5 @@ public class TransferDispatcher {
     public int getCompleted(){
         return completed.get();
     }
+    public int getOverloaded(){return overloaded.get();}
 }

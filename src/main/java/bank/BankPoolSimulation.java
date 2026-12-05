@@ -17,6 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.concurrent.Future;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ArrayBlockingQueue;
 
 public class BankPoolSimulation {
     public static void main(String[] args){
@@ -82,7 +84,8 @@ public class BankPoolSimulation {
             try (ExecutorService executor = createExecutor(mode)){
                 dispatcher = new TransferDispatcher(
                         executor,
-                        applicationService
+                        applicationService,
+                        mode.equals("overload") ? 50 : 2
                 );
                 ScheduledBankMonitor monitor = new ScheduledBankMonitor(
                         dispatcher,
@@ -99,11 +102,13 @@ public class BankPoolSimulation {
                     Future<TransferResult> future =
                             dispatcher.submit(request);
                     futures.put(request.id(), future);
-                    if (dispatcher.getSubmitted() % 250 == 0){
-                        System.out.println("отправлено: "
+                    if (dispatcher.getReceived() % 250 == 0){
+                        System.out.println("поступило: "
+                                + dispatcher.getReceived()
+                                + ", передано: "
                                 + dispatcher.getSubmitted()
-                                + ", ожидают: "
-                                + dispatcher.getWaiting());
+                                + ", отклонено из-за перегрузки: "
+                                + dispatcher.getOverloaded());
                     }
                 }
                 results = collectResults(futures);
@@ -123,7 +128,12 @@ public class BankPoolSimulation {
         int successful = 0;
         int rejected = 0;
         int errors = 0;
+        int overloaded = 0;
         for (TransferResult result : results){
+            if (result.overloaded()){
+                overloaded++;
+                continue;
+            }
             switch (result.status()){
                 case SUCCESS -> successful++;
                 case REJECTED -> {
@@ -155,9 +165,17 @@ public class BankPoolSimulation {
         System.out.println("успешных переводов: " + successful);
         System.out.println("бизнес-отказов: " + rejected);
         System.out.println("технических ошибок: " + errors);
+        System.out.println("отклонено из-за перегрузки: " + overloaded);
         System.out.println("получено результатов: " + results.size());
-        System.out.println("все результаты получены: " + (results.size() == dispatcher.getSubmitted()
-                && successful + rejected + errors == results.size()));
+        System.out.println("все результаты получены: "
+                + (results.size() == dispatcher.getReceived()
+                && successful + rejected + errors + overloaded
+                == results.size()));
+        System.out.println("принятые заявки учтены: "
+                + (successful + rejected + errors
+                == dispatcher.getSubmitted()));
+        System.out.println("перегрузка учтена корректно: "
+                + (overloaded == dispatcher.getOverloaded()));
     }
     private static List<TransferResult> collectResults(
             Map<Long, Future<TransferResult>> futures){
@@ -207,6 +225,14 @@ public class BankPoolSimulation {
             case "single" -> Executors.newSingleThreadExecutor();
             case "fixed" -> Executors.newFixedThreadPool(4);
             case "cached" -> Executors.newCachedThreadPool();
+            case "overload" -> new ThreadPoolExecutor(
+                    2,
+                    2,
+                    30,
+                    TimeUnit.SECONDS,
+                    new ArrayBlockingQueue<>(20),
+                    new ThreadPoolExecutor.AbortPolicy()
+            );
             default -> throw new IllegalArgumentException("неизвестный режим");
         };
     }
