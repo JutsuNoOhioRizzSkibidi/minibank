@@ -38,6 +38,8 @@ public class BankPoolSimulation {
             repository.save(account);
             initialTotal = initialTotal + account.getBalance();
         }
+//        boolean testError = args.length > 1
+//                && args[1].equals("error");
         NotificationService notification = message -> {};
         TransferService transferService = new TransferService(
 //                amount -> {
@@ -46,6 +48,12 @@ public class BankPoolSimulation {
 //                    }
 //                    return 0;
 //                },
+//                testError ? amount -> {
+//                    if (amount == 123){
+//                        throw new IllegalStateException("тестовая техническая ошибка");
+//                    }
+//                    return 0;
+//                } : new NoCommission(),
                 new NoCommission(),
                 notification, new BlockedAccountRegistry(),
                 new TransactionJournal()
@@ -62,6 +70,9 @@ public class BankPoolSimulation {
             AccountNumber from = accounts.get(fromIndex).getId();
             AccountNumber to = accounts.get(toIndex).getId();
             double amount = 100;
+//            if (testError && i == 2){
+//                amount = 123;
+//            }
 //            if (i == 2){
 //                amount = 123;
 //            }
@@ -79,10 +90,13 @@ public class BankPoolSimulation {
         List<TransferResult> results;
         System.out.println("режим работы: " + mode);
         long startTime = System.nanoTime();
-        try (ScheduledExecutorService scheduler =
-                     Executors.newSingleThreadScheduledExecutor()){
-            ScheduledFuture<?> monitorTask = null;
-            try (ExecutorService executor = createExecutor(mode)){
+        boolean workerTerminated;
+        ScheduledExecutorService scheduler =
+                Executors.newSingleThreadScheduledExecutor();
+        ScheduledFuture<?> monitorTask = null;
+        try (scheduler){
+            ExecutorService executor = createExecutor(mode);
+            try (executor){
                 dispatcher = new TransferDispatcher(
                         executor,
                         applicationService,
@@ -112,6 +126,7 @@ public class BankPoolSimulation {
                                 + dispatcher.getOverloaded());
                     }
                 }
+                executor.shutdown();
                 results = collectResults(futures);
             }
             finally{
@@ -119,14 +134,18 @@ public class BankPoolSimulation {
                     monitorTask.cancel(false);
                 }
             }
+            workerTerminated = executor.isTerminated();
         }
+        boolean monitorCancelled =
+                monitorTask != null && monitorTask.isCancelled();
+        boolean schedulerTerminated = scheduler.isTerminated();
         long endTime = System.nanoTime();
         double executionTime = (endTime - startTime) / 1_000_000.0;
         double expectedTotal = initialTotal;
         String finalReport;
 
-        try (ExecutorService reportExecutor =
-                     Executors.newFixedThreadPool(2)){
+        ExecutorService reportExecutor = Executors.newFixedThreadPool(2);
+        try (reportExecutor){
             CompletableFuture<ReportPart> statisticsFuture =
                     CompletableFuture.supplyAsync(
                             () -> buildStatisticsReport(results, dispatcher),
@@ -158,6 +177,7 @@ public class BankPoolSimulation {
                     );
             finalReport = reportFuture.join();
         }
+        boolean reportTerminated = reportExecutor.isTerminated();
         System.out.println();
         System.out.println("=== ИТОГОВЫЙ ОТЧЕТ ===");
         System.out.println("режим: " + mode);
@@ -166,7 +186,33 @@ public class BankPoolSimulation {
         System.out.printf("время выполнения: %.2f мс%n", executionTime);
         System.out.println();
         System.out.println(finalReport);
-        System.out.println("все потоки завершены");
+        boolean allTerminated = workerTerminated
+                && schedulerTerminated
+                && reportTerminated
+                && monitorCancelled;
+        System.out.println();
+        System.out.println("=== GRACEFUL SHUTDOWN ===");
+        System.out.println("исполнитель переводов завершен: "
+                + workerTerminated);
+        System.out.println("мониторинг отменен: "
+                + monitorCancelled);
+        System.out.println("планировщик завершен: "
+                + schedulerTerminated);
+        System.out.println("исполнитель отчетов завершен: "
+                + reportTerminated);
+        System.out.println("все заявки учтены: "
+                + (results.size() == dispatcher.getReceived()));
+        System.out.println("все принятые заявки завершены: "
+                + (dispatcher.getCompleted() == dispatcher.getSubmitted()));
+        System.out.println("ожидающих заявок: "
+                + dispatcher.getWaiting());
+        System.out.println("все исполнители завершены: "
+                + allTerminated);
+        System.out.println("корректное завершение: "
+                + (allTerminated
+                && results.size() == dispatcher.getReceived()
+                && dispatcher.getCompleted() == dispatcher.getSubmitted()
+                && dispatcher.getWaiting() == 0));
     }
     private static ReportPart buildStatisticsReport(
             List<TransferResult> results,
