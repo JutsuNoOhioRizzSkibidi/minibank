@@ -38,22 +38,16 @@ public class BankPoolSimulation {
             repository.save(account);
             initialTotal = initialTotal + account.getBalance();
         }
-//        boolean testError = args.length > 1
-//                && args[1].equals("error");
+        boolean testError = args.length > 1
+                && args[1].equals("error");
         NotificationService notification = message -> {};
         TransferService transferService = new TransferService(
-//                amount -> {
-//                    if (amount == 123) {
-//                        throw new IllegalStateException("тестовая техническая ошибка");
-//                    }
-//                    return 0;
-//                },
-//                testError ? amount -> {
-//                    if (amount == 123){
-//                        throw new IllegalStateException("тестовая техническая ошибка");
-//                    }
-//                    return 0;
-//                } : new NoCommission(),
+                testError ? amount -> {
+                    if (amount == 123){
+                        throw new IllegalStateException("тестовая техническая ошибка");
+                    }
+                    return 0;
+                } :
                 new NoCommission(),
                 notification, new BlockedAccountRegistry(),
                 new TransactionJournal()
@@ -70,9 +64,9 @@ public class BankPoolSimulation {
             AccountNumber from = accounts.get(fromIndex).getId();
             AccountNumber to = accounts.get(toIndex).getId();
             double amount = 100;
-//            if (testError && i == 2){
-//                amount = 123;
-//            }
+            if (testError && i == 2){
+                amount = 123;
+            }
 //            if (i == 2){
 //                amount = 123;
 //            }
@@ -279,7 +273,7 @@ public class BankPoolSimulation {
                 + "инвариант сохранен: " + invariantOk + "\n";
         return new ReportPart(text, true);
     }
-    private static List<TransferResult> collectResults(
+    static List<TransferResult> collectResults(
             Map<Long, Future<TransferResult>> futures){
         List<TransferResult> results = new ArrayList<>();
         boolean interrupted = false;

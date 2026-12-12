@@ -23,7 +23,7 @@ public class ScheduledBankMonitor implements Runnable{
     }
     @Override
     public void run(){
-        double total = calculateTotal(0);
+        double total = snapshotTotal();
 
         boolean invariantOk =
                 Double.compare(expectedTotal, total) == 0;
@@ -35,6 +35,9 @@ public class ScheduledBankMonitor implements Runnable{
                         + ", инвариант: " +
                         (invariantOk ? "OK" : "ERROR")
         );
+    }
+    public double snapshotTotal(){
+        return calculateTotal(0);
     }
     private double calculateTotal(int index){
         if (index == accounts.size()){
