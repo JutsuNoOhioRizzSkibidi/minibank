@@ -19,6 +19,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
 
 public class BankPoolSimulation {
     public static void main(String[] args){
@@ -121,10 +122,55 @@ public class BankPoolSimulation {
         }
         long endTime = System.nanoTime();
         double executionTime = (endTime - startTime) / 1_000_000.0;
-        double finalTotal = 0;
-        for (BankAccount account : accounts){
-            finalTotal = finalTotal + account.getBalance();
+        double expectedTotal = initialTotal;
+        String finalReport;
+
+        try (ExecutorService reportExecutor =
+                     Executors.newFixedThreadPool(2)){
+            CompletableFuture<ReportPart> statisticsFuture =
+                    CompletableFuture.supplyAsync(
+                            () -> buildStatisticsReport(results, dispatcher),
+                            reportExecutor
+                    ).exceptionally(e -> new ReportPart(
+                            "статистика недоступна: " + e.getMessage(),
+                            false
+                    ));
+            CompletableFuture<ReportPart> bankFuture =
+                    CompletableFuture.supplyAsync(
+                            () -> buildBankReport(accounts, expectedTotal),
+                            reportExecutor
+                    ).exceptionally(e -> new ReportPart(
+                            "состояние банка недоступно: " + e.getMessage(),
+                            false
+                    ));
+            CompletableFuture<String> reportFuture =
+                    statisticsFuture.thenCombine(
+                            bankFuture,
+                            (statistics, bank) -> {
+                                boolean complete =
+                                        statistics.complete() && bank.complete();
+
+                                return statistics.text() + "\n"
+                                        + bank.text() + "\n"
+                                        + "отчет: "
+                                        + (complete ? "полный" : "неполный");
+                            }
+                    );
+            finalReport = reportFuture.join();
         }
+        System.out.println();
+        System.out.println("=== ИТОГОВЫЙ ОТЧЕТ ===");
+        System.out.println("режим: " + mode);
+        System.out.println("уникальных потоков: " + dispatcher.getWorkerCount());
+        System.out.println("максимум ожидающих задач: " + dispatcher.getMaxWaiting());
+        System.out.printf("время выполнения: %.2f мс%n", executionTime);
+        System.out.println();
+        System.out.println(finalReport);
+        System.out.println("все потоки завершены");
+    }
+    private static ReportPart buildStatisticsReport(
+            List<TransferResult> results,
+            TransferDispatcher dispatcher){
         int successful = 0;
         int rejected = 0;
         int errors = 0;
@@ -148,34 +194,44 @@ public class BankPoolSimulation {
                 }
             }
         }
-        System.out.println();
-        System.out.println("=== ИТОГОВЫЙ ОТЧЕТ ===");
-        System.out.println("режим: " + mode);
-        System.out.println("поступило заявок: " + dispatcher.getReceived());
-        System.out.println("передано исполнителю: " + dispatcher.getSubmitted());
-        System.out.println("завершено заявок: " + dispatcher.getCompleted());
-        System.out.println("ожидают обработки: " + dispatcher.getWaiting());
-        System.out.println("уникальных потоков: " + dispatcher.getWorkerCount());
-        System.out.println("максимум ожидающих задач: " + dispatcher.getMaxWaiting());
-        System.out.printf("время выполнения: %.2f мс%n", executionTime);
-        System.out.println("начальный баланс: " + initialTotal);
-        System.out.println("конечный баланс: " + finalTotal);
-        System.out.println("инвариант сохранен: " + (initialTotal == finalTotal));
-        System.out.println("все потоки завершены");
-        System.out.println("успешных переводов: " + successful);
-        System.out.println("бизнес-отказов: " + rejected);
-        System.out.println("технических ошибок: " + errors);
-        System.out.println("отклонено из-за перегрузки: " + overloaded);
-        System.out.println("получено результатов: " + results.size());
-        System.out.println("все результаты получены: "
-                + (results.size() == dispatcher.getReceived()
-                && successful + rejected + errors + overloaded
-                == results.size()));
-        System.out.println("принятые заявки учтены: "
-                + (successful + rejected + errors
-                == dispatcher.getSubmitted()));
-        System.out.println("перегрузка учтена корректно: "
-                + (overloaded == dispatcher.getOverloaded()));
+        boolean allResults = results.size() == dispatcher.getReceived()
+                && successful + rejected + errors + overloaded == results.size();
+        boolean acceptedOk = successful + rejected + errors
+                == dispatcher.getSubmitted();
+        boolean overloadOk = overloaded == dispatcher.getOverloaded();
+        String text = "=== СТАТИСТИКА ЗАЯВОК ===\n"
+                + "поступило заявок: " + dispatcher.getReceived() + "\n"
+                + "передано исполнителю: " + dispatcher.getSubmitted() + "\n"
+                + "завершено заявок: " + dispatcher.getCompleted() + "\n"
+                + "ожидают обработки: " + dispatcher.getWaiting() + "\n"
+                + "успешных переводов: " + successful + "\n"
+                + "бизнес-отказов: " + rejected + "\n"
+                + "технических ошибок: " + errors + "\n"
+                + "отклонено из-за перегрузки: " + overloaded + "\n"
+                + "получено результатов: " + results.size() + "\n"
+                + "все результаты получены: " + allResults + "\n"
+                + "принятые заявки учтены: " + acceptedOk + "\n"
+                + "перегрузка учтена корректно: " + overloadOk + "\n";
+        return new ReportPart(text, true);
+    }
+    private static ReportPart buildBankReport(
+            List<BankAccount> accounts,
+            double initialTotal){
+//        if (!accounts.isEmpty()){
+//            throw new IllegalStateException("тестовая ошибка получения баланса");
+//        }
+        double finalTotal = 0;
+        for (BankAccount account : accounts){
+            finalTotal = finalTotal + account.getBalance();
+        }
+        boolean invariantOk =
+                Double.compare(initialTotal, finalTotal) == 0;
+        String text = "=== СОСТОЯНИЕ БАНКА ===\n"
+                + "начальный баланс: " + initialTotal + "\n"
+                + "конечный баланс: " + finalTotal + "\n"
+                + "разница: " + (finalTotal - initialTotal) + "\n"
+                + "инвариант сохранен: " + invariantOk + "\n";
+        return new ReportPart(text, true);
     }
     private static List<TransferResult> collectResults(
             Map<Long, Future<TransferResult>> futures){
@@ -236,4 +292,6 @@ public class BankPoolSimulation {
             default -> throw new IllegalArgumentException("неизвестный режим");
         };
     }
+    private record ReportPart(String text, boolean complete){}
+
 }
