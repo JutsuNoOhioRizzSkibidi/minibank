@@ -24,13 +24,47 @@ public class TestJdbc{
                     new AccountNumber("1234567892"), "sanya2", 3000, 5000
             ));
         }
-        if (args.length > 0 && args[0].equals("update")){
-            BankAccount account = accounts.findById(
-                    new AccountNumber("1234567890")
+        if (args.length > 0 && args[0].equals("deposit")){
+            accountService.deposit(
+                    new AccountNumber("1234567890"), 500
             );
-            account.deposit(500);
-            accounts.save(account);
-            System.out.println("баланс успешно обновлен");
+            System.out.println("пополнение выполнено");
+        }
+        if (args.length > 0 && args[0].equals("withdraw")){
+            accountService.withdraw(
+                    new AccountNumber("1234567890"), 300
+            );
+            System.out.println("списание выполнено");
+        }
+        if (args.length > 0 && args[0].equals("invalidWithdraw")){
+            try{
+                accountService.withdraw(
+                        new AccountNumber("1234567890"), 10000
+                );
+            }
+            catch (InsufficientFundsException e){
+                System.out.println("ошибка: " + e.getMessage());
+            }
+        }
+        if (args.length > 0 && args[0].equals("invalidDeposit")){
+            try{
+                accountService.deposit(
+                        new AccountNumber("1234567890"), -500
+                );
+            }
+            catch (IllegalArgumentException e){
+                System.out.println("ошибка: " + e.getMessage());
+            }
+        }
+        if (args.length > 0 && args[0].equals("closedDeposit")){
+            try{
+                accountService.deposit(
+                        new AccountNumber("1234567892"), 500
+                );
+            }
+            catch (IllegalArgumentException e){
+                System.out.println("ошибка: " + e.getMessage());
+            }
         }
         if (args.length > 0 && args[0].equals("close")){
             boolean closed = accounts.deleteById(

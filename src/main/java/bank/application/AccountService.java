@@ -25,4 +25,20 @@ public class AccountService{
     public boolean close(AccountNumber number){
         return accounts.deleteById(number);
     }
+    public void deposit(AccountNumber number, double amount){
+        BankAccount account = accounts.findById(number);
+        if (account == null){
+            throw new IllegalArgumentException("счет не найден");
+        }
+        account.deposit(amount);
+        accounts.save(account);
+    }
+    public void withdraw(AccountNumber number, double amount){
+        BankAccount account = accounts.findById(number);
+        if (account == null){
+            throw new IllegalArgumentException("счет не найден");
+        }
+        account.withdraw(amount);
+        accounts.save(account);
+    }
 }
