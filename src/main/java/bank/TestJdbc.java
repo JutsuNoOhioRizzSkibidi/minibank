@@ -5,13 +5,17 @@ import bank.adapters.jdbc.JdbcAccountRepository;
 import bank.application.AccountService;
 import bank.domain.*;
 import bank.ports.Repository;
+import javax.sql.DataSource;
+import bank.adapters.jdbc.JdbcTransferService;
 
 public class TestJdbc{
     public static void main(String[] args){
-        Repository<AccountNumber, BankAccount> accounts =
-                new JdbcAccountRepository(DatabaseConfig.createDataSource());
-
+        DataSource dataSource = DatabaseConfig.createDataSource();
+        JdbcAccountRepository accounts =
+                new JdbcAccountRepository(dataSource);
         AccountService accountService = new AccountService(accounts);
+        JdbcTransferService transferService =
+                new JdbcTransferService(dataSource, accounts);
 
         if (args.length > 0 && args[0].equals("create")){
             accountService.open(new DebitAccount(
@@ -65,6 +69,14 @@ public class TestJdbc{
             catch (IllegalArgumentException e){
                 System.out.println("ошибка: " + e.getMessage());
             }
+        }
+        if (args.length > 0 && args[0].equals("transfer")){
+            transferService.transfer(
+                    new AccountNumber("1234567890"),
+                    new AccountNumber("1234567891"),
+                    500
+            );
+            System.out.println("перевод успешно выполнен");
         }
         if (args.length > 0 && args[0].equals("close")){
             boolean closed = accounts.deleteById(

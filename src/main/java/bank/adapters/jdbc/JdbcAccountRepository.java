@@ -191,4 +191,40 @@ public class JdbcAccountRepository implements Repository<AccountNumber, BankAcco
             throw new IllegalStateException("ошибка закрытия счета", e);
         }
     }
+    public BankAccount findByIdForUpdate(
+            Connection connection, AccountNumber number
+    ) throws SQLException{
+        String sql = """
+            SELECT * FROM accounts
+            WHERE account_number = ? AND closed = FALSE
+            FOR UPDATE
+            """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)){
+            statement.setString(1, number.value());
+
+            try (ResultSet result = statement.executeQuery()){
+                if (result.next()){
+                    return mapAccount(result);
+                }
+                return null;
+            }
+        }
+    }
+    public void updateBalance(
+            Connection connection, BankAccount account
+    ) throws SQLException{
+        String sql = """
+            UPDATE accounts
+            SET balance = ?
+            WHERE account_number = ? AND closed = FALSE
+            """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)){
+            statement.setBigDecimal(1, toMoney(account.getBalance()));
+            statement.setString(2, account.getId().value());
+            if (statement.executeUpdate() != 1){
+                throw new IllegalStateException("не удалось обновить баланс");
+            }
+        }
+    }
 }
