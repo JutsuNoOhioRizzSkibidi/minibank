@@ -9,10 +9,13 @@ import java.sql.SQLException;
 public class JdbcTransferService{
     private final DataSource dataSource;
     private final JdbcAccountRepository accounts;
+    private final JdbcTransactionRepository transactions;
     public JdbcTransferService(DataSource dataSource,
-                               JdbcAccountRepository accounts){
+                               JdbcAccountRepository accounts,
+                               JdbcTransactionRepository transactions){
         this.dataSource = dataSource;
         this.accounts = accounts;
+        this.transactions = transactions;
     }
     public void transfer(AccountNumber from, AccountNumber to, double amount){
         if (!Double.isFinite(amount) || amount <= 0){
@@ -43,13 +46,11 @@ public class JdbcTransferService{
                 if (receiver == null){
                     throw new IllegalArgumentException("счет получателя не найден");
                 }
-
                 sender.withdraw(amount);
                 accounts.updateBalance(connection, sender);
-
                 receiver.deposit(amount);
                 accounts.updateBalance(connection, receiver);
-
+                transactions.saveTransfer(connection, from, to, amount, 0);
                 connection.commit();
             }
             catch (SQLException | RuntimeException e){

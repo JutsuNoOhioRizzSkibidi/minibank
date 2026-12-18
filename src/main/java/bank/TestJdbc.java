@@ -7,6 +7,8 @@ import bank.domain.*;
 import bank.ports.Repository;
 import javax.sql.DataSource;
 import bank.adapters.jdbc.JdbcTransferService;
+import bank.adapters.jdbc.JdbcTransactionRepository;
+import bank.adapters.jdbc.JdbcAccountService;
 
 public class TestJdbc{
     public static void main(String[] args){
@@ -14,8 +16,12 @@ public class TestJdbc{
         JdbcAccountRepository accounts =
                 new JdbcAccountRepository(dataSource);
         AccountService accountService = new AccountService(accounts);
+        JdbcTransactionRepository transactions =
+                new JdbcTransactionRepository();
         JdbcTransferService transferService =
-                new JdbcTransferService(dataSource, accounts);
+                new JdbcTransferService(dataSource, accounts, transactions);
+        JdbcAccountService jdbcAccountService =
+                new JdbcAccountService(dataSource, accounts, transactions);
 
         if (args.length > 0 && args[0].equals("create")){
             accountService.open(new DebitAccount(
@@ -29,20 +35,20 @@ public class TestJdbc{
             ));
         }
         if (args.length > 0 && args[0].equals("deposit")){
-            accountService.deposit(
+            jdbcAccountService.deposit(
                     new AccountNumber("1234567890"), 500
             );
             System.out.println("пополнение выполнено");
         }
         if (args.length > 0 && args[0].equals("withdraw")){
-            accountService.withdraw(
+            jdbcAccountService.withdraw(
                     new AccountNumber("1234567890"), 300
             );
             System.out.println("списание выполнено");
         }
         if (args.length > 0 && args[0].equals("invalidWithdraw")){
             try{
-                accountService.withdraw(
+                jdbcAccountService.withdraw(
                         new AccountNumber("1234567890"), 10000
                 );
             }
@@ -52,7 +58,7 @@ public class TestJdbc{
         }
         if (args.length > 0 && args[0].equals("invalidDeposit")){
             try{
-                accountService.deposit(
+                jdbcAccountService.deposit(
                         new AccountNumber("1234567890"), -500
                 );
             }
@@ -62,7 +68,7 @@ public class TestJdbc{
         }
         if (args.length > 0 && args[0].equals("closedDeposit")){
             try{
-                accountService.deposit(
+                jdbcAccountService.deposit(
                         new AccountNumber("1234567892"), 500
                 );
             }
