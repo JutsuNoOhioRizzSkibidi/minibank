@@ -14,7 +14,9 @@ public class SavingsAccount extends BankAccount {
         }
         this.minimumBalance = minimumBalance;
     }
-
+    public double getMinimumBalance(){
+        return minimumBalance;
+    }
     @Override
     public void withdraw(double amount) {
         withdrawKeepMin(amount, minimumBalance);

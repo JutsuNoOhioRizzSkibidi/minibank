@@ -13,7 +13,9 @@ public class CreditAccount extends BankAccount {
         }
         this.creditLimit = creditLimit;
     }
-
+    public double getCreditLimit(){
+        return creditLimit;
+    }
     @Override
     public void withdraw(double amount) {
         withdrawKeepMin(amount, -creditLimit);

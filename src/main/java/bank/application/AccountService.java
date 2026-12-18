@@ -16,7 +16,7 @@ public class AccountService{
         if (account == null){
             throw new IllegalArgumentException("счет не может быть нулл");
         }
-        accounts.save(account);
+        accounts.create(account);
     }
     public Optional<BankAccount> find(AccountNumber number){
         return Optional.ofNullable(accounts.findById(number));

@@ -1,0 +1,56 @@
+package bank;
+
+import bank.adapters.jdbc.DatabaseConfig;
+import bank.adapters.jdbc.JdbcAccountRepository;
+import bank.application.AccountService;
+import bank.domain.*;
+import bank.ports.Repository;
+
+public class TestJdbc{
+    public static void main(String[] args){
+        Repository<AccountNumber, BankAccount> accounts =
+                new JdbcAccountRepository(DatabaseConfig.createDataSource());
+
+        AccountService accountService = new AccountService(accounts);
+
+        if (args.length > 0 && args[0].equals("create")){
+            accountService.open(new DebitAccount(
+                    new AccountNumber("1234567890"), "sanya", 1000
+            ));
+            accountService.open(new SavingsAccount(
+                    new AccountNumber("1234567891"), "sanya1", 2000, 500
+            ));
+            accountService.open(new CreditAccount(
+                    new AccountNumber("1234567892"), "sanya2", 3000, 5000
+            ));
+        }
+        if (args.length > 0 && args[0].equals("update")){
+            BankAccount account = accounts.findById(
+                    new AccountNumber("1234567890")
+            );
+            account.deposit(500);
+            accounts.save(account);
+            System.out.println("баланс успешно обновлен");
+        }
+        if (args.length > 0 && args[0].equals("close")){
+            boolean closed = accounts.deleteById(
+                    new AccountNumber("1234567892")
+            );
+
+            System.out.println("счет закрыт: " + closed);
+        }
+
+        System.out.println("=== ВСЕ СЧЕТА ===");
+
+        for (BankAccount account : accounts.findAll()){
+            System.out.println(account);
+        }
+        System.out.println("количество счетов: " + accounts.size());
+        System.out.println("найденный счет: " + accountService.find(
+                new AccountNumber("1234567890")
+        ));
+        System.out.println("несуществующий счет: " + accountService.find(
+                new AccountNumber("1234567899")
+        ));
+    }
+}
