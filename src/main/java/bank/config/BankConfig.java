@@ -2,6 +2,9 @@ package bank.config;
 
 import bank.adapters.ConsoleNotificationService;
 import bank.adapters.InMemoryRepository;
+import bank.adapters.jpa.SpringDataAccountRepository;
+import bank.adapters.jpa.SpringJpaAccountRepository;
+import bank.adapters.jpa.PostgresAccountNumberGenerator;
 import bank.application.BankService;
 import bank.application.BlockedAccountRegistry;
 import bank.application.TransactionJournal;
@@ -17,12 +20,14 @@ import bank.ports.NotificationService;
 import bank.ports.Repository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @Configuration
 public class BankConfig{
     @Bean
-    public Repository<AccountNumber, BankAccount> accountRepository(){
-        return new InMemoryRepository<>();
+    public Repository<AccountNumber, BankAccount> accountRepository(
+            SpringDataAccountRepository repository){
+        return new SpringJpaAccountRepository(repository);
     }
     @Bean
     public CommissionPolicy commissionPolicy(){
@@ -70,8 +75,9 @@ public class BankConfig{
         );
     }
     @Bean
-    public AccountNumberGenerator accountNumberGenerator(){
-        return new AccountNumberGenerator();
+    public AccountNumberGenerator accountNumberGenerator(
+            JdbcTemplate jdbcTemplate){
+        return new PostgresAccountNumberGenerator(jdbcTemplate);
     }
     @Bean
     public AccountFactory accountFactory(){

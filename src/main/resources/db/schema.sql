@@ -97,3 +97,10 @@ CREATE INDEX IF NOT EXISTS idx_transactions_to
     ON transactions(to_account);
 CREATE INDEX IF NOT EXISTS idx_transactions_created_at
     ON transactions(created_at);
+
+CREATE SEQUENCE IF NOT EXISTS account_number_seq
+    AS BIGINT
+    START WITH 1
+    INCREMENT BY 1
+    MAXVALUE 9999999999
+    NO CYCLE;
