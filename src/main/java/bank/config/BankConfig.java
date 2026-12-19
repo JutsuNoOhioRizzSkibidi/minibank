@@ -16,6 +16,7 @@ import bank.domain.CommissionPolicy;
 import bank.domain.NoCommission;
 import bank.domain.AccountFactory;
 import bank.domain.DefaultAccountFactory;
+import bank.domain.PercentCommission;
 import bank.ports.NotificationService;
 import bank.ports.Repository;
 import org.springframework.context.annotation.Bean;
@@ -30,9 +31,7 @@ public class BankConfig{
         return new SpringJpaAccountRepository(repository);
     }
     @Bean
-    public CommissionPolicy commissionPolicy(){
-        return new NoCommission();
-    }
+    public CommissionPolicy commissionPolicy(){return new NoCommission();}
     @Bean
     public NotificationService notificationService(){
         return new ConsoleNotificationService();
