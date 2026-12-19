@@ -6,31 +6,72 @@ import bank.domain.AccountNumber;
 import bank.domain.BankAccount;
 import bank.domain.CreditAccount;
 import bank.domain.DebitAccount;
-
+import bank.domain.AccountFactory;
+import bank.domain.AccountType;
+import bank.domain.DefaultAccountFactory;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.math.BigDecimal;
 
 public class BankService {
     private final Repository<AccountNumber, BankAccount> accounts;
     private final TransferService transferService;
     private final BlockedAccountRegistry blockedAccounts;
+    private final AccountFactory accountFactory;
+    private final AccountNumberGenerator numberGenerator;
     public BankService(Repository<AccountNumber, BankAccount> accounts,
                        TransferService transferService,
                        BlockedAccountRegistry blockedAccounts){
+        this(accounts, transferService, blockedAccounts,
+                new DefaultAccountFactory(),
+                new AccountNumberGenerator());
+    }
+    public BankService(Repository<AccountNumber, BankAccount> accounts,
+                       TransferService transferService,
+                       BlockedAccountRegistry blockedAccounts,
+                       AccountFactory accountFactory,
+                       AccountNumberGenerator numberGenerator){
         this.accounts = accounts;
         this.transferService = transferService;
         this.blockedAccounts = blockedAccounts;
-
+        this.accountFactory = accountFactory;
+        this.numberGenerator = numberGenerator;
     }
     public void openAccount(BankAccount account){
         if (account == null){
             throw new IllegalArgumentException("счет не может быть нулл");
         }
         accounts.save(account);
+    }
+    public BankAccount createAccount(
+            String owner,
+            AccountType accountType,
+            BigDecimal initialBalance){
+        if (owner == null || owner.isBlank()){
+            throw new IllegalArgumentException("имя владельца не может быть пустым");
+        }
+        if (accountType == null){
+            throw new IllegalArgumentException("тип счета обязателен");
+        }
+        if (initialBalance == null || initialBalance.signum() < 0){
+            throw new IllegalArgumentException("некорректный начальный баланс");
+        }
+        AccountNumber number = numberGenerator.generate();
+        while (accounts.existsById(number)){
+            number = numberGenerator.generate();
+        }
+        BankAccount account = accountFactory.create(
+                accountType,
+                number,
+                owner.trim(),
+                initialBalance.doubleValue()
+        );
+        accounts.create(account);
+        return account;
     }
     public BankAccount findAccount(AccountNumber number){
         return accounts.findById(number);

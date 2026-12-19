@@ -6,10 +6,13 @@ import bank.application.BankService;
 import bank.application.BlockedAccountRegistry;
 import bank.application.TransactionJournal;
 import bank.application.TransferService;
+import bank.application.AccountNumberGenerator;
 import bank.domain.AccountNumber;
 import bank.domain.BankAccount;
 import bank.domain.CommissionPolicy;
 import bank.domain.NoCommission;
+import bank.domain.AccountFactory;
+import bank.domain.DefaultAccountFactory;
 import bank.ports.NotificationService;
 import bank.ports.Repository;
 import org.springframework.context.annotation.Bean;
@@ -54,12 +57,24 @@ public class BankConfig{
     public BankService bankService(
             Repository<AccountNumber, BankAccount> accounts,
             TransferService transferService,
-            BlockedAccountRegistry blockedAccounts){
+            BlockedAccountRegistry blockedAccounts,
+            AccountFactory accountFactory,
+            AccountNumberGenerator numberGenerator){
 
         return new BankService(
                 accounts,
                 transferService,
-                blockedAccounts
+                blockedAccounts,
+                accountFactory,
+                numberGenerator
         );
+    }
+    @Bean
+    public AccountNumberGenerator accountNumberGenerator(){
+        return new AccountNumberGenerator();
+    }
+    @Bean
+    public AccountFactory accountFactory(){
+        return new DefaultAccountFactory();
     }
 }
