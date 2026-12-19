@@ -69,7 +69,6 @@ public class JpaTransferService{
 //                    throw new IllegalStateException("искусственная ошибка");
 //                }
 //                transaction.commit();
-                System.out.println("commit выполнен");
             }
             catch (RuntimeException e){
                 if (transaction.isActive()){
