@@ -1,4 +1,4 @@
-package bank;
+package bank.demo;
 
 import java.util.ArrayList;
 import java.util.List;

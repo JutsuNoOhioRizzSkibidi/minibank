@@ -1,4 +1,4 @@
-package bank;
+package bank.demo;
 
 import bank.adapters.ConsoleNotificationService;
 import bank.adapters.InMemoryRepository;

@@ -1,4 +1,4 @@
-package bank;
+package bank.demo;
 
 import bank.adapters.InMemoryRepository;
 import bank.application.BankService;

@@ -1,4 +1,4 @@
-package bank;
+package bank.demo;
 
 import bank.domain.AccountNumber;
 import bank.domain.BankAccount;

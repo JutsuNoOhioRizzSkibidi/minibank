@@ -1,5 +1,6 @@
-package bank;
+package bank.demo;
 
+import bank.CollectionFunctions;
 import bank.application.AccountSummary;
 import bank.domain.AccountNumber;
 import bank.domain.BankAccount;

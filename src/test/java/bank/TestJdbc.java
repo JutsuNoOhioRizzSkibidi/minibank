@@ -4,7 +4,7 @@ import bank.adapters.jdbc.DatabaseConfig;
 import bank.adapters.jdbc.JdbcAccountRepository;
 import bank.application.AccountService;
 import bank.domain.*;
-import bank.ports.Repository;
+
 import javax.sql.DataSource;
 import bank.adapters.jdbc.JdbcTransferService;
 import bank.adapters.jdbc.JdbcTransactionRepository;
